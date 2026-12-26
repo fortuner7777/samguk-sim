@@ -6,6 +6,7 @@
   <title>파발(擺撥): 사국의 패권 — 삼국시대·가야 외교 시뮬레이션</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <script src="./data/map-data.js"></script>
+  <script src="./assets/audio-engine.js"></script>
   <style>
     :root {
       --bg: #141210;
@@ -437,6 +438,15 @@
     function getChar(id) { return G.characters.find(c => c.id === id); }
     function isGayaFaction(fid) { return fid === 'gaya' || fid === 'geumgwan_gaya' || fid === 'daegaya'; }
 
+    function sfx(name) {
+      if (window.SamgukAudio) window.SamgukAudio.sfx(name);
+    }
+    function syncAudioMood() {
+      if (!window.SamgukAudio || !G) return;
+      const atWar = Object.keys(G.factions).some(id => id !== G.playerFaction && G.factions[id].alive && getTreaty(G.playerFaction, id) === 'war');
+      window.SamgukAudio.setMood(atWar ? 'war' : 'peace');
+    }
+
     function addFeed(type, title, body, speaker = null, speakerId = null) {
       G.feed.unshift({ id: ++G.feedSeq, date: `${G.year}년 ${G.month}월`, type, title, body, speaker, speakerId });
       if (G.feed.length > 60) G.feed.length = 60;
@@ -622,6 +632,7 @@
         if (f.treasury < 140) return alertToast('국고가 부족합니다 (필요: 140)');
         if (!spendAp(1)) return;
         f.treasury -= 140; t.food = clamp(t.food + 8, 20, 140); f.food += 180;
+        sfx('coin');
         addFeed('court', `${t.name} 개간·수리 사업`, `${t.name}의 농지를 개간하여 농업력 +8, 군량 +180을 확보했습니다.`);
       } else if (action === 'commerce') {
         if (f.treasury < 160) return alertToast('국고가 부족합니다 (필요: 160)');
@@ -630,17 +641,20 @@
         const boost = isGayaFaction(G.playerFaction) ? 12 : 8;
         t.eco = clamp(t.eco + boost, 20, 150);
         if (isGayaFaction(G.playerFaction)) t.iron = clamp(t.iron + 6, 20, 140);
+        sfx('coin');
         addFeed('court', `${t.name} 철기·시장 진흥`, `${t.name}의 상업·제철이 융성하여 경제력 +${boost} 상승했습니다.`);
       } else if (action === 'relief') {
         if (f.food < 160 && f.treasury < 150) return alertToast('군량(160) 또는 국고(150)가 부족합니다');
         if (!spendAp(1)) return;
         if (f.food >= 160) f.food -= 160; else f.treasury -= 150;
         f.publicOrder = clamp(f.publicOrder + 10, 0, 100);
+        sfx('diplomacy');
         addFeed('rumor', '백성들의 칭송', `${f.name} 조정의 구휼 미곡이 풀리자 저잣거리에 임금을 칭송하는 노래가 퍼졌습니다. (민심 +10)`);
       } else if (action === 'authority') {
         if (f.treasury < 200) return alertToast('국고가 부족합니다 (필요: 200)');
         if (!spendAp(1)) return;
         f.treasury -= 200; f.royalAuthority = clamp(f.royalAuthority + 9, 0, 100); f.prestige = clamp(f.prestige + 4, 0, 100);
+        sfx('diplomacy');
         addFeed('court', '율령·조정 기강 확립', `조정의 법도를 세워 왕권 +9, 위신 +4가 올랐습니다.`);
       } else if (action === 'recruit') {
         if (f.treasury < 180 || f.food < 150) return alertToast('국고(180)와 군량(150)이 필요합니다');
@@ -648,12 +662,14 @@
         f.treasury -= 180; f.food -= 150;
         const gain = 2600 + getOfficeBonus(G.playerFaction, 'commander', 'cmd') * 45;
         t.troops += gain; f.publicOrder = clamp(f.publicOrder - 3, 0, 100); f.morale = clamp(f.morale + 3, 20, 100);
+        sfx('build');
         addFeed('dispatch', `${t.name} 징병 완료`, `${t.name}에서 정예 병력 ${gain.toLocaleString()}명을 소집했습니다.`);
       } else if (action === 'fortify') {
         if (t.fort >= 5) return alertToast(`${t.name}은(는) 이미 최고 성곽(5단계)입니다`);
         if (f.treasury < 220) return alertToast('국고가 부족합니다 (필요: 220)');
         if (!spendAp(1)) return;
         f.treasury -= 220; t.fort += 1;
+        sfx('build');
         addFeed('court', `${t.name} 성곽 보강`, `${t.name}의 성벽을 증축하여 방어 등급이 ${t.fort}단계가 되었습니다.`);
       } else if (action === 'unite_gaya') {
         const partnerId = G.playerFaction === 'geumgwan_gaya' ? 'daegaya' : 'geumgwan_gaya';
@@ -669,6 +685,7 @@
         f.food += Math.round(partner.food * 0.8);
         f.prestige = clamp(f.prestige + 18, 0, 100); f.morale = clamp(f.morale + 15, 0, 100);
         f.name = '가야 대연맹'; f.flags.unitedGaya = true; partner.alive = false;
+        sfx('victory');
         addFeed('dispatch', '★ 가야 대연맹 통합 선포!', `금관가야와 대가야가 역사적 회맹을 맺어 단일 '가야 대연맹'으로 통합되었습니다!`);
         addChronicle(`금관가야와 대가야가 통합하여 '가야 대연맹'을 선포하다.`);
       }
@@ -870,6 +887,8 @@
         atkF.morale = clamp(atkF.morale + 7, 20, 100); atkF.prestige = clamp(atkF.prestige + 6, 0, 100);
         if (defF) { defF.morale = clamp(defF.morale - 9, 20, 100); defF.publicOrder = clamp(defF.publicOrder - 6, 0, 100); }
 
+        if (!isAi) sfx('victory');
+        else if (defFid === G.playerFaction) sfx('defeat');
         addFeed('dispatch', `⚔ ${dst.name} 함락! (${atkF.name} 대승)`, `${atkGen ? atkGen.name : atkF.name}의 [${tacticMods.label}] 작전으로 ${prevName}의 ${dst.name}을 점령했습니다! (잔여 ${fmtTroops(survivors)})`, atkGen?.name, atkGen?.id);
         addChronicle(`${atkF.name}의 ${atkGen ? atkGen.name : '군대'}, ${prevName}의 ${dst.name}을 함락하다.`);
         if (aiLog) aiLog.push(`⚔ ${atkF.name}, ${dst.name} 함락`);
@@ -882,10 +901,13 @@
         atkF.morale = clamp(atkF.morale - 8, 20, 100);
         if (defF) { defF.morale = clamp(defF.morale + 6, 20, 100); defF.prestige = clamp(defF.prestige + 4, 0, 100); }
 
+        if (!isAi) sfx('defeat');
+        else if (defFid === G.playerFaction) sfx('victory');
         addFeed('dispatch', `🛡 ${dst.name} 공성 격퇴! (${defF ? defF.name : '수비군'} 승리)`, `${atkF.name}의 ${atkGen ? atkGen.name : '군대'}가 ${dst.name} 공략에 실패하고 퇴각했습니다.`, defGen?.name, defGen?.id);
         if (aiLog) aiLog.push(`🛡 ${defF ? defF.name : '수비군'}, ${dst.name} 방어 성공`);
       }
 
+      syncAudioMood();
       checkVictoryDefeat();
       if (!isAi) render();
     }
@@ -961,10 +983,12 @@
 
     function nextTurn() {
       if (G.gameOver) return;
+      sfx('turn');
       G.month += 1;
       if (G.month > 12) { G.month = 1; G.year += 1; }
       G.turn += 1;
       G.ap = G.maxAp;
+      syncAudioMood();
 
       let playerDelta = { netGold: 0, netFood: 0, publicDelta: 0 };
       Object.values(G.factions).forEach(f => {
@@ -1233,6 +1257,7 @@
 
     function showEventModal(evt) {
       hideTurnBanner();
+      sfx('dispatch');
       const root = document.getElementById('modal-root');
       const spChar = evt.speakerId ? (getChar(evt.speakerId) || CHARACTERS_MASTER.find(c => c.id === evt.speakerId)) : null;
       root.innerHTML = `
@@ -1687,8 +1712,10 @@
               </div>
             </div>
 
-            <!-- Turn & Theme Controls -->
+            <!-- Turn, Audio & Theme Controls -->
             <div class="flex items-center gap-1.5">
+              <button id="btn-toggle-bgm" class="px-2.5 py-2 rounded-lg text-xs font-bold panel-soft cursor-pointer" title="국악 배경음악 켜기/끄기">${window.SamgukAudio?.getState().bgmOn ? '🎵 BGM' : '🔇 BGM'}</button>
+              <button id="btn-toggle-sfx" class="px-2 py-2 rounded-lg text-xs font-bold panel-soft cursor-pointer" title="효과음 켜기/끄기">${window.SamgukAudio?.getState().sfxOn ? '🔊' : '🔈'}</button>
               <button id="btn-toggle-theme" class="px-2.5 py-2 rounded-lg text-xs panel-soft cursor-pointer" title="테마 전환">${ui.theme === 'dark' ? '📜' : '🏮'}</button>
               <button id="btn-save-game" class="px-2.5 py-2 rounded-lg text-xs font-semibold panel-soft cursor-pointer">저장</button>
               <button id="btn-back-start" class="px-2.5 py-2 rounded-lg text-xs font-semibold panel-soft cursor-pointer">시나리오</button>
@@ -2190,78 +2217,93 @@
     }
 
     function bindEvents() {
+      const unlock = () => { if (window.SamgukAudio) window.SamgukAudio.unlockAndStart(); };
+      const bgmBtn = document.getElementById('btn-toggle-bgm');
+      if (bgmBtn) bgmBtn.onclick = () => { if (window.SamgukAudio) window.SamgukAudio.toggleBgm(); render(); };
+      const sfxBtn = document.getElementById('btn-toggle-sfx');
+      if (sfxBtn) sfxBtn.onclick = () => { if (window.SamgukAudio) window.SamgukAudio.toggleSfx(); render(); };
       const themeBtn = document.getElementById('btn-toggle-theme');
-      if (themeBtn) themeBtn.onclick = () => { ui.theme = ui.theme === 'dark' ? 'hanji' : 'dark'; render(); };
+      if (themeBtn) themeBtn.onclick = () => { unlock(); sfx('click'); ui.theme = ui.theme === 'dark' ? 'hanji' : 'dark'; render(); };
 
       if (ui.screen === 'start') {
-        document.querySelectorAll('[data-pick-scen]').forEach(el => { el.onclick = () => { ui.selectedScenario = el.getAttribute('data-pick-scen'); render(); }; });
-        document.querySelectorAll('[data-gaya-mode]').forEach(el => { el.onclick = () => { ui.gayaMode532 = el.getAttribute('data-gaya-mode'); render(); }; });
-        document.querySelectorAll('[data-pick-faction]').forEach(el => { el.onclick = () => { ui.selectedStartFaction = el.getAttribute('data-pick-faction'); render(); }; });
+        document.querySelectorAll('[data-pick-scen]').forEach(el => { el.onclick = () => { unlock(); sfx('click'); ui.selectedScenario = el.getAttribute('data-pick-scen'); render(); }; });
+        document.querySelectorAll('[data-gaya-mode]').forEach(el => { el.onclick = () => { unlock(); sfx('click'); ui.gayaMode532 = el.getAttribute('data-gaya-mode'); render(); }; });
+        document.querySelectorAll('[data-pick-faction]').forEach(el => { el.onclick = () => { unlock(); sfx('click'); ui.selectedStartFaction = el.getAttribute('data-pick-faction'); render(); }; });
         const launch = document.getElementById('btn-launch-game');
-        if (launch) launch.onclick = () => startNewGame(ui.selectedScenario, ui.selectedStartFaction, ui.gayaMode532);
+        if (launch) launch.onclick = () => { unlock(); sfx('turn'); startNewGame(ui.selectedScenario, ui.selectedStartFaction, ui.gayaMode532); syncAudioMood(); };
         const resume = document.getElementById('btn-resume-save');
-        if (resume) resume.onclick = () => loadSavedGame();
+        if (resume) resume.onclick = () => { unlock(); sfx('turn'); loadSavedGame(); syncAudioMood(); };
         return;
       }
 
       bindMapPanZoom();
 
-      document.getElementById('btn-next-turn').onclick = () => nextTurn();
-      document.getElementById('btn-save-game').onclick = () => saveGame(false);
-      document.getElementById('btn-back-start').onclick = () => { ui.screen = 'start'; render(); };
+      document.getElementById('btn-next-turn').onclick = () => { unlock(); nextTurn(); };
+      document.getElementById('btn-save-game').onclick = () => { unlock(); sfx('coin'); saveGame(false); };
+      document.getElementById('btn-back-start').onclick = () => { unlock(); sfx('click'); ui.screen = 'start'; render(); };
 
       document.querySelectorAll('[data-tab], [data-tab-jump]').forEach(el => {
-        el.onclick = () => { ui.activeTab = el.getAttribute('data-tab') || el.getAttribute('data-tab-jump'); render(); };
+        el.onclick = () => { unlock(); sfx('click'); ui.activeTab = el.getAttribute('data-tab') || el.getAttribute('data-tab-jump'); render(); };
       });
 
       document.querySelectorAll('[data-map-node]').forEach(el => {
         el.onclick = () => {
           if (cam.moved) return;
+          unlock(); sfx('click');
           ui.selectedTerritory = el.getAttribute('data-map-node');
           if (G.territories[ui.selectedTerritory].owner === G.playerFaction) ui.milSource = ui.selectedTerritory;
           render();
         };
       });
       document.querySelectorAll('[data-foreign-node]').forEach(el => {
-        el.onclick = () => { if (cam.moved) return; ui.diploTarget = el.getAttribute('data-foreign-node'); ui.activeTab = 'diplomacy'; render(); };
+        el.onclick = () => { if (cam.moved) return; unlock(); sfx('click'); ui.diploTarget = el.getAttribute('data-foreign-node'); ui.activeTab = 'diplomacy'; render(); };
       });
 
-      document.querySelectorAll('[data-quick-act]').forEach(el => { el.onclick = () => doDomesticAction(el.getAttribute('data-quick-act')); });
-      document.querySelectorAll('[data-quick-attack-from]').forEach(el => { el.onclick = () => { ui.milSource = el.getAttribute('data-quick-attack-from'); ui.activeTab = 'military'; render(); }; });
+      document.querySelectorAll('[data-quick-act]').forEach(el => { el.onclick = () => { unlock(); doDomesticAction(el.getAttribute('data-quick-act')); }; });
+      document.querySelectorAll('[data-quick-attack-from]').forEach(el => { el.onclick = () => { unlock(); sfx('click'); ui.milSource = el.getAttribute('data-quick-attack-from'); ui.activeTab = 'military'; render(); }; });
       document.querySelectorAll('[data-quick-attack-to]').forEach(el => {
         el.onclick = () => {
+          unlock(); sfx('click');
           const dstId = el.getAttribute('data-quick-attack-to');
           const pair = getAttackablePairs(G.playerFaction).find(p => p.dst === dstId);
           if (!pair) return alertToast('인접한 아국 거점이 없어 바로 공격할 수 없습니다.');
           ui.milSource = pair.src; ui.milTarget = pair.dst; ui.activeTab = 'military'; render();
         };
       });
-      document.querySelectorAll('[data-quick-diplo]').forEach(el => { el.onclick = () => { ui.diploTarget = el.getAttribute('data-quick-diplo'); ui.activeTab = 'diplomacy'; render(); }; });
+      document.querySelectorAll('[data-quick-diplo]').forEach(el => { el.onclick = () => { unlock(); sfx('click'); ui.diploTarget = el.getAttribute('data-quick-diplo'); ui.activeTab = 'diplomacy'; render(); }; });
 
-      document.querySelectorAll('[data-feed-filter]').forEach(el => { el.onclick = () => { ui.feedFilter = el.getAttribute('data-feed-filter'); render(); }; });
-      document.querySelectorAll('[data-tax]').forEach(el => { el.onclick = () => { G.factions[G.playerFaction].taxRate = el.getAttribute('data-tax'); render(); }; });
-      document.querySelectorAll('[data-dom-act]').forEach(el => { el.onclick = () => doDomesticAction(el.getAttribute('data-dom-act')); });
+      document.querySelectorAll('[data-feed-filter]').forEach(el => { el.onclick = () => { sfx('click'); ui.feedFilter = el.getAttribute('data-feed-filter'); render(); }; });
+      document.querySelectorAll('[data-tax]').forEach(el => { el.onclick = () => { sfx('coin'); G.factions[G.playerFaction].taxRate = el.getAttribute('data-tax'); render(); }; });
+      document.querySelectorAll('[data-dom-act]').forEach(el => { el.onclick = () => { unlock(); doDomesticAction(el.getAttribute('data-dom-act')); }; });
 
-      document.querySelectorAll('[data-diplo-target]').forEach(el => { el.onclick = () => { ui.diploTarget = el.getAttribute('data-diplo-target'); render(); }; });
-      document.querySelectorAll('[data-diplo-act]').forEach(el => { el.onclick = () => doDiplomacy(ui.diploTarget, el.getAttribute('data-diplo-act')); });
+      document.querySelectorAll('[data-diplo-target]').forEach(el => { el.onclick = () => { sfx('click'); ui.diploTarget = el.getAttribute('data-diplo-target'); render(); }; });
+      document.querySelectorAll('[data-diplo-act]').forEach(el => {
+        el.onclick = () => {
+          unlock();
+          const act = el.getAttribute('data-diplo-act');
+          sfx(act === 'war' ? 'war_horn' : 'diplomacy');
+          doDiplomacy(ui.diploTarget, act);
+          syncAudioMood();
+        };
+      });
       const spySel = document.getElementById('spy-agent-select');
       if (spySel) spySel.onchange = (e) => { ui.spyAgent = e.target.value; render(); };
-      document.querySelectorAll('[data-spy-act]').forEach(el => { el.onclick = () => doEspionage(ui.diploTarget, el.getAttribute('data-spy-act')); });
+      document.querySelectorAll('[data-spy-act]').forEach(el => { el.onclick = () => { unlock(); sfx('spy'); doEspionage(ui.diploTarget, el.getAttribute('data-spy-act')); }; });
 
       const srcSel = document.getElementById('mil-src-select');
-      if (srcSel) srcSel.onchange = (e) => { ui.milSource = e.target.value; render(); };
+      if (srcSel) srcSel.onchange = (e) => { sfx('click'); ui.milSource = e.target.value; render(); };
       const dstSel = document.getElementById('mil-dst-select');
-      if (dstSel) dstSel.onchange = (e) => { ui.milTarget = e.target.value; render(); };
+      if (dstSel) dstSel.onchange = (e) => { sfx('click'); ui.milTarget = e.target.value; render(); };
       const genSel = document.getElementById('mil-gen-select');
-      if (genSel) genSel.onchange = (e) => { ui.milGeneral = e.target.value; render(); };
+      if (genSel) genSel.onchange = (e) => { sfx('click'); ui.milGeneral = e.target.value; render(); };
       const ratioSlider = document.getElementById('mil-ratio-slider');
       if (ratioSlider) ratioSlider.oninput = (e) => { ui.milRatio = Number(e.target.value); render(); };
-      document.querySelectorAll('[data-tactic]').forEach(el => { el.onclick = () => { ui.milTactic = el.getAttribute('data-tactic'); render(); }; });
+      document.querySelectorAll('[data-tactic]').forEach(el => { el.onclick = () => { sfx('click'); ui.milTactic = el.getAttribute('data-tactic'); render(); }; });
       const launchBattle = document.getElementById('btn-launch-battle');
-      if (launchBattle) launchBattle.onclick = () => executeBattle(ui.milSource, ui.milTarget, ui.milGeneral, ui.milRatio, ui.milTactic, false);
+      if (launchBattle) launchBattle.onclick = () => { unlock(); sfx('battle'); executeBattle(ui.milSource, ui.milTarget, ui.milGeneral, ui.milRatio, ui.milTactic, false); };
 
       document.querySelectorAll('[data-office-select]').forEach(sel => {
-        sel.onchange = (e) => { G.factions[G.playerFaction].offices[sel.getAttribute('data-office-select')] = e.target.value || null; render(); };
+        sel.onchange = (e) => { sfx('diplomacy'); G.factions[G.playerFaction].offices[sel.getAttribute('data-office-select')] = e.target.value || null; render(); };
       });
       document.querySelectorAll('[data-reward-char]').forEach(btn => {
         btn.onclick = () => {
@@ -2270,6 +2312,7 @@
           const c = getChar(btn.getAttribute('data-reward-char'));
           if (!c) return;
           pf.treasury -= 80; c.loyalty = clamp(c.loyalty + 15, 0, 100);
+          sfx('coin');
           addFeed('court', `${c.name} 포상 하사`, `${c.name}에게 상을 내려 충성도가 ${c.loyalty}이(가) 되었습니다.`, c.name, c.id);
           render();
         };
