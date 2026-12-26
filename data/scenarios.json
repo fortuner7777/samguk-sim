@@ -1,0 +1,241 @@
+{
+  "version": "0.1.0",
+  "scenarios": [
+    {
+      "id": "era_391",
+      "year": 391,
+      "title": "영락(永樂)의 서막",
+      "subtitle": "광개토대왕 즉위와 전기 가야 연맹의 전성기",
+      "description": "17세의 광개토대왕이 즉위하며 독자 연호 '영락'을 선포했습니다. 백제는 왕위 갈등 속에 반격을 노리고, 신라는 왜와 가야의 압박에 놓였으며, 금관가야는 철기 해상 교역의 절정에서 다가올 폭풍에 대비해야 합니다.",
+      "playableFactions": [
+        {
+          "id": "goguryeo",
+          "name": "고구려",
+          "capital": "국내성",
+          "rulerId": "gwanggaeto",
+          "difficulty": "보통",
+          "startingStats": { "treasury": 1200, "food": 1400, "troops": 45000, "morale": 88, "publicOrder": 80, "royalAuthority": 85, "prestige": 82 },
+          "territories": ["국내성", "평양성", "요동외곽", "북부여"],
+          "specialBonus": "기마 정예화: 기병 전투력 +15%, 승전 시 위신 추가 획득"
+        },
+        {
+          "id": "baekje",
+          "name": "백제",
+          "capital": "한성",
+          "rulerId": "jinsa",
+          "difficulty": "어려움",
+          "startingStats": { "treasury": 1100, "food": 1300, "troops": 32000, "morale": 70, "publicOrder": 68, "royalAuthority": 60, "prestige": 74 },
+          "territories": ["한성", "웅진성", "사비성", "무진주", "임진강남안"],
+          "specialBonus": "해상 외교망: 왜·동진과의 외교 및 해상 교역 효율 +20%"
+        },
+        {
+          "id": "silla",
+          "name": "신라",
+          "capital": "서라벌",
+          "rulerId": "naemul",
+          "difficulty": "어려움",
+          "startingStats": { "treasury": 800, "food": 950, "troops": 20000, "morale": 74, "publicOrder": 76, "royalAuthority": 72, "prestige": 62 },
+          "territories": ["서라벌", "미질부", "상주", "실직성"],
+          "specialBonus": "인내와 구원: 강대국 외교 요청(구원군) 성공률 +25%"
+        },
+        {
+          "id": "gaya",
+          "name": "금관가야 (가야 연맹)",
+          "capital": "금관국(김해)",
+          "rulerId": "isipum",
+          "difficulty": "매우 어려움",
+          "startingStats": { "treasury": 1350, "food": 850, "troops": 16000, "morale": 76, "publicOrder": 82, "royalAuthority": 65, "prestige": 70 },
+          "territories": ["금관국", "아라가야", "대가야", "소가야"],
+          "specialBonus": "철기 교역 패권: 철기 생산 및 대왜·대백제 무역 수입 +30%"
+        }
+      ],
+      "aiNeighbors": [
+        { "id": "later_yan", "name": "후연 (북중국)", "rulerId": "murong_chui", "stance": { "goguryeo": -65, "baekje": 10, "silla": 0, "gaya": 0 } },
+        { "id": "wa_391", "name": "왜 (야마토)", "rulerId": "wa_san", "stance": { "goguryeo": -40, "baekje": 65, "silla": -70, "gaya": 75 } }
+      ],
+      "initialRelations": {
+        "goguryeo-baekje": -80,
+        "goguryeo-silla": 45,
+        "goguryeo-gaya": -20,
+        "baekje-silla": -35,
+        "baekje-gaya": 60,
+        "silla-gaya": -45
+      },
+      "keyEvents": [
+        { "year": 392, "title": "백제 구원(狗原)의 변 — 아신왕 즉위", "trigger": "baekje_succession" },
+        { "year": 392, "title": "신라 실성, 고구려 볼모 파견", "trigger": "silla_hostage_silseong" },
+        { "year": 396, "title": "영락 6년 — 광개토대왕 한강 친정", "trigger": "goguryeo_han_campaign" },
+        { "year": 400, "title": "경자년 대원정 — 고구려 5만 군대 남하", "trigger": "gaya_400_crisis" }
+      ]
+    },
+    {
+      "id": "era_475",
+      "year": 475,
+      "title": "한성(漢城)의 불꽃",
+      "subtitle": "장수왕의 남진, 나제동맹, 그리고 대가야의 부흥",
+      "description": "82세 장수왕이 도림의 첩보 공작을 마치고 3만 대군을 평양성에서 출진시켰습니다. 백제는 한성 사수냐 웅진 천도냐의 기로에 섰고, 신라는 나제동맹을 지켜야 하며, 후기 가야의 새 맹주 대가야(하지왕)는 남조 직통 외교로 도약을 노립니다.",
+      "playableFactions": [
+        {
+          "id": "goguryeo",
+          "name": "고구려",
+          "capital": "평양성",
+          "rulerId": "jangsu",
+          "difficulty": "쉬움",
+          "startingStats": { "treasury": 1800, "food": 2000, "troops": 55000, "morale": 90, "publicOrder": 85, "royalAuthority": 92, "prestige": 94 },
+          "territories": ["평양성", "국내성", "요동성", "북부여", "한탄강보루", "실직성"],
+          "specialBonus": "남북조 등거리 외교: 북위·남조 동시 우호 유지 및 첩보 공작 비용 -20%"
+        },
+        {
+          "id": "baekje",
+          "name": "백제",
+          "capital": "한성",
+          "rulerId": "gaero",
+          "difficulty": "매우 어려움",
+          "startingStats": { "treasury": 750, "food": 900, "troops": 24000, "morale": 58, "publicOrder": 55, "royalAuthority": 62, "prestige": 68 },
+          "territories": ["한성", "웅진성", "사비성", "무진주", "관산성"],
+          "specialBonus": "불사조 왕조: 한성 함락 시 웅진 천도 이벤트로 재건 루트 개방"
+        },
+        {
+          "id": "silla",
+          "name": "신라",
+          "capital": "서라벌",
+          "rulerId": "jabi",
+          "difficulty": "보통",
+          "startingStats": { "treasury": 1000, "food": 1150, "troops": 26000, "morale": 78, "publicOrder": 80, "royalAuthority": 78, "prestige": 70 },
+          "territories": ["서라벌", "미질부", "상주", "명활산성"],
+          "specialBonus": "나제동맹과 축성: 방어전 피해 -20%, 백제와 상호 구원 보너스"
+        },
+        {
+          "id": "gaya",
+          "name": "대가야 (후기 가야 연맹)",
+          "capital": "대가야(고령)",
+          "rulerId": "haji",
+          "difficulty": "어려움",
+          "startingStats": { "treasury": 1200, "food": 1100, "troops": 21000, "morale": 82, "publicOrder": 84, "royalAuthority": 76, "prestige": 75 },
+          "territories": ["대가야", "섬진강기문", "아라가야", "금관국", "소가야"],
+          "specialBonus": "보국장군 본국왕: 남조(남제) 독자 외교 가능, 섬진강·낙동강 교역 수익 +25%"
+        }
+      ],
+      "aiNeighbors": [
+        { "id": "northern_wei", "name": "북위 (북조)", "rulerId": "xiaowen_feng", "stance": { "goguryeo": 70, "baekje": -20, "silla": 0, "gaya": 0 } },
+        { "id": "southern_dynasty_475", "name": "유송 / 남제 (남조)", "rulerId": "xiao_daocheng", "stance": { "goguryeo": 40, "baekje": 60, "silla": 15, "gaya": 55 } },
+        { "id": "wa_475", "name": "왜 (왜왕 무)", "rulerId": "yuryaku", "stance": { "goguryeo": -75, "baekje": 75, "silla": -35, "gaya": 60 } }
+      ],
+      "initialRelations": {
+        "goguryeo-baekje": -95,
+        "goguryeo-silla": -65,
+        "goguryeo-gaya": -25,
+        "baekje-silla": 75,
+        "baekje-gaya": 35,
+        "silla-gaya": 15
+      },
+      "keyEvents": [
+        { "year": 475, "title": "한성 7일 공방전 — 도림의 그림자", "trigger": "hanseong_siege_475" },
+        { "year": 477, "title": "백제 병관좌평 해구의 반란", "trigger": "haegu_rebellion_477" },
+        { "year": 479, "title": "대가야 하지왕, 남제에 사신 파견", "trigger": "haji_southern_qi_479" },
+        { "year": 481, "title": "고구려군 미질부(포항) 남하 — 삼국 연합 방어", "trigger": "mijilbu_defense_481" }
+      ]
+    },
+    {
+      "id": "era_532",
+      "year": 532,
+      "title": "가야의 황혼과 한강",
+      "subtitle": "금관가야의 결단, 사비 천도, 그리고 배신의 관산성",
+      "description": "율령과 불교를 정비한 신라 법흥왕이 금관가야를 압박합니다. 구형왕의 항복 여부에 따라 가야의 운명과 명장 김무력의 소속이 갈립니다. 한편 백제 성왕은 사비 천도로 부흥을 꾀하고, 고구려는 안원왕 말기의 외척 내전에 흔들리고 있습니다.",
+      "gayaModes": ["split", "unified"],
+      "playableFactions": [
+        {
+          "id": "goguryeo",
+          "name": "고구려",
+          "capital": "평양성",
+          "rulerId": "anwon",
+          "difficulty": "어려움",
+          "startingStats": { "treasury": 1600, "food": 1700, "troops": 48000, "morale": 70, "publicOrder": 64, "royalAuthority": 54, "prestige": 84 },
+          "territories": ["평양성", "국내성", "요동성", "북부여", "한성", "국원성", "실직성"],
+          "specialBonus": "대제국의 저력: 영토·병력 최대이나 추군·세군 내전 진압이 급선무"
+        },
+        {
+          "id": "baekje",
+          "name": "백제",
+          "capital": "웅진성",
+          "rulerId": "seong",
+          "difficulty": "보통",
+          "startingStats": { "treasury": 1350, "food": 1400, "troops": 34000, "morale": 84, "publicOrder": 84, "royalAuthority": 86, "prestige": 82 },
+          "territories": ["웅진성", "사비성", "무진주", "관산성", "남원"],
+          "specialBonus": "사비 중흥 외교: 사비 천도 및 사비회의 개최로 가야·왜·양나라 연대"
+        },
+        {
+          "id": "silla",
+          "name": "신라",
+          "capital": "서라벌",
+          "rulerId": "beopheung",
+          "difficulty": "쉬움",
+          "startingStats": { "treasury": 1450, "food": 1500, "troops": 38000, "morale": 88, "publicOrder": 86, "royalAuthority": 88, "prestige": 80 },
+          "territories": ["서라벌", "미질부", "상주", "우산국"],
+          "specialBonus": "법흥과 진흥의 비상: 율령 행정 보너스 +15%, 이사부·거칠부·김무력 등 최강 인재풀"
+        },
+        {
+          "id": "geumgwan_gaya",
+          "name": "금관가야",
+          "capital": "금관국(김해)",
+          "rulerId": "guhyeong",
+          "difficulty": "극악",
+          "gayaMode": "split",
+          "startingStats": { "treasury": 750, "food": 550, "troops": 10000, "morale": 64, "publicOrder": 68, "royalAuthority": 60, "prestige": 62 },
+          "territories": ["금관국"],
+          "specialBonus": "최후의 가락국: 구형왕 결사항전 시 김무력·김탈지 결집, 대가야와 연맹 통합 가능"
+        },
+        {
+          "id": "daegaya",
+          "name": "대가야 (후기 연맹)",
+          "capital": "대가야(고령)",
+          "rulerId": "doseolji",
+          "difficulty": "매우 어려움",
+          "gayaMode": "split",
+          "startingStats": { "treasury": 850, "food": 800, "troops": 14000, "morale": 74, "publicOrder": 76, "royalAuthority": 68, "prestige": 68 },
+          "territories": ["대가야", "아라가야", "소가야"],
+          "specialBonus": "반파국의 기개: 가야금 12곡 결속, 금관가야 구원 및 가야 대연맹 재통합 가능"
+        },
+        {
+          "id": "gaya",
+          "name": "금관·대가야 통합 연맹",
+          "capital": "금관국(김해)",
+          "rulerId": "guhyeong",
+          "difficulty": "어려움",
+          "gayaMode": "unified",
+          "startingStats": { "treasury": 1150, "food": 1000, "troops": 20000, "morale": 72, "publicOrder": 74, "royalAuthority": 64, "prestige": 68 },
+          "territories": ["금관국", "대가야", "아라가야", "소가야"],
+          "specialBonus": "통합 가야 연맹: 금관·대가야·아라가야 인재를 모두 보유한 채 신라·백제와 정면 승부"
+        }
+      ],
+      "aiNeighbors": [
+        { "id": "liang", "name": "양나라 (남조)", "rulerId": "liang_wudi", "stance": { "goguryeo": 45, "baekje": 80, "silla": 55, "gaya": 35, "geumgwan_gaya": 30, "daegaya": 40 } },
+        { "id": "northern_wei_split", "name": "북위 → 동·서위", "rulerId": "gao_huan", "stance": { "goguryeo": 30, "baekje": 10, "silla": 10, "gaya": 0, "geumgwan_gaya": 0, "daegaya": 0 } },
+        { "id": "wa_532", "name": "왜 (야마토)", "rulerId": "kinmei", "stance": { "goguryeo": -50, "baekje": 85, "silla": -60, "gaya": 55, "geumgwan_gaya": 50, "daegaya": 60 } }
+      ],
+      "initialRelations": {
+        "goguryeo-baekje": -80,
+        "goguryeo-silla": -55,
+        "goguryeo-gaya": -10,
+        "goguryeo-geumgwan_gaya": -10,
+        "goguryeo-daegaya": -5,
+        "baekje-silla": 55,
+        "baekje-gaya": 45,
+        "baekje-geumgwan_gaya": 35,
+        "baekje-daegaya": 55,
+        "silla-gaya": -75,
+        "silla-geumgwan_gaya": -80,
+        "silla-daegaya": -70,
+        "geumgwan_gaya-daegaya": 55
+      },
+      "keyEvents": [
+        { "year": 532, "title": "금관가야 구형왕의 결단 — 항복인가 항전인가", "trigger": "guhyeong_choice_532" },
+        { "year": 538, "title": "백제 성왕 사비 천도와 남부여 선포", "trigger": "sabi_capital_538" },
+        { "year": 541, "title": "사비회의 — 가야 소국들의 운명 협상", "trigger": "sabi_conference_541" },
+        { "year": 545, "title": "고구려 추군과 세군의 대내전", "trigger": "chugun_segun_war_545" },
+        { "year": 551, "title": "한강 유역 탈환과 신라의 배신", "trigger": "han_river_betrayal_551" },
+        { "year": 554, "title": "관산성 대혈전 — 성왕과 김무력의 격돌", "trigger": "gwansanseong_554" }
+      ]
+    }
+  ]
+}
