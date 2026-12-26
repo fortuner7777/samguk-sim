@@ -124,7 +124,7 @@
   </style>
 </head>
 <body class="min-h-screen antialiased">
-  <div id="app" class="w-full max-w-[1520px] mx-auto px-2.5 sm:px-4 py-2.5 sm:py-3"></div>
+  <div id="app" class="w-full min-h-screen"></div>
   <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs"></div>
   <div id="turn-banner-root" class="fixed inset-0 z-40 hidden items-center justify-center p-4 pointer-events-none"></div>
 
@@ -1298,37 +1298,57 @@
     }
 
     // =========================================================================
-    // 11. REAL EAST ASIA SVG MAP + SEAMLESS VORONOI TERRITORIES + ZOOM/PAN
+    // 11. REAL EAST ASIA SVG MAP + SEAMLESS VORONOI TERRITORIES + 800% ZOOM/PAN
     // =========================================================================
-    function focusCameraKorea() { cam.scale = 1.65; cam.tx = -340; cam.ty = -200; applyCameraTransform(); }
+    function getMarkerScale() {
+      // Keeps city labels crisp & compact as map zooms in up to 800%, preventing overlap!
+      return Math.max(0.16, Math.min(1.15, 1 / Math.pow(cam.scale, 0.88)));
+    }
+    function focusCameraKorea() { cam.scale = 1.9; cam.tx = -520; cam.ty = -360; applyCameraTransform(); }
+    function focusCameraSouth() { cam.scale = 3.8; cam.tx = -1720; cam.ty = -1480; applyCameraTransform(); }
     function focusCameraEastAsia() { cam.scale = 1.0; cam.tx = 0; cam.ty = 0; applyCameraTransform(); }
-    function zoomCamera(factor) {
-      const next = Math.max(0.85, Math.min(3.5, cam.scale * factor));
-      const cx = 600, cy = 430;
+
+    function zoomCamera(factor, anchorX = 600, anchorY = 430) {
+      const next = Math.max(0.8, Math.min(8.0, cam.scale * factor));
       const ratio = next / cam.scale;
-      cam.tx = cx - (cx - cam.tx) * ratio;
-      cam.ty = cy - (cy - cam.ty) * ratio;
+      cam.tx = anchorX - (anchorX - cam.tx) * ratio;
+      cam.ty = anchorY - (anchorY - cam.ty) * ratio;
       cam.scale = next;
       clampCamera();
       applyCameraTransform();
       const label = document.getElementById('zoom-readout');
       if (label) label.textContent = `${Math.round(cam.scale * 100)}%`;
     }
+
     function clampCamera() {
-      const maxX = 280, minX = -1200 * (cam.scale - 0.65);
-      const maxY = 220, minY = -860 * (cam.scale - 0.65);
-      cam.tx = Math.max(minX, Math.min(maxX, cam.tx));
-      cam.ty = Math.max(minY, Math.min(maxY, cam.ty));
+      const padX = 360 * cam.scale * 0.25 + 180;
+      const padY = 260 * cam.scale * 0.25 + 140;
+      const minX = 1200 - 1200 * cam.scale - padX;
+      const minY = 860 - 860 * cam.scale - padY;
+      cam.tx = Math.max(minX, Math.min(padX, cam.tx));
+      cam.ty = Math.max(minY, Math.min(padY, cam.ty));
     }
+
     function applyCameraTransform() {
       const g = document.getElementById('map-camera-layer');
       if (g) g.setAttribute('transform', `translate(${cam.tx.toFixed(1)}, ${cam.ty.toFixed(1)}) scale(${cam.scale.toFixed(3)})`);
+      const ms = getMarkerScale().toFixed(3);
+      document.querySelectorAll('.inv-marker').forEach(el => {
+        const x = el.getAttribute('data-x');
+        const y = el.getAttribute('data-y');
+        el.setAttribute('transform', `translate(${x}, ${y}) scale(${ms})`);
+      });
+    }
+
+    function shortCityName(name) {
+      return name.replace(/\(.*?\)/g, '').trim();
     }
 
     function renderSvgMap() {
       const selId = ui.selectedTerritory;
       const selTerr = selId ? G.territories[selId] : null;
       const selNeighbors = selId ? TERRITORY_MAP[selId].neighbors : [];
+      const ms = getMarkerScale().toFixed(3);
 
       // 1. Seamless Romance-of-the-Three-Kingdoms Voronoi territory fills clipped to real Korea + Liaodong/Manchuria coastline
       const voronoiFills = TERRITORIES.map(t => {
@@ -1336,9 +1356,9 @@
         const meta = st.owner ? FACTION_META[st.owner] : { fill: '#4b5563', color: '#64748b' };
         const isSel = selId === t.id;
         return `<path d="${t.poly}" data-map-node="${t.id}" class="terr-poly"
-          fill="${meta.fill}" fill-opacity="${isSel ? '0.92' : '0.76'}"
-          stroke="${isSel ? '#ffffff' : 'rgba(20,16,12,0.55)'}"
-          stroke-width="${isSel ? '2.4' : '1.1'}" />`;
+          fill="${meta.fill}" fill-opacity="${isSel ? '0.94' : '0.76'}"
+          stroke="${isSel ? '#fef08a' : 'rgba(18,14,10,0.58)'}"
+          stroke-width="${(isSel ? 2.2 : 0.9) / Math.sqrt(cam.scale)}" />`;
       }).join('');
 
       // 2. Strategic Roads & Sea Lanes
@@ -1354,13 +1374,13 @@
           const isHL = selId && (t.id === selId || nid === selId);
           edgesSvg += `<line x1="${t.x}" y1="${t.y}" x2="${n.x}" y2="${n.y}"
             stroke="${isHL ? '#fef08a' : '#f8fafc'}"
-            stroke-opacity="${isHL ? '0.9' : '0.26'}"
-            stroke-width="${isHL ? '2.2' : '1.0'}"
+            stroke-opacity="${isHL ? '0.92' : '0.24'}"
+            stroke-width="${isHL ? '1.6' : '0.8'}"
             ${isSea ? 'stroke-dasharray="4 4"' : ''} pointer-events="none" />`;
         });
       });
 
-      // 3. Castle / City Markers + Troop Banners
+      // 3. Inverse-Scaled Castle / City Markers + Troop Banners (never blow up & overlap on zoom!)
       const cityMarkers = TERRITORIES.map(t => {
         const st = G.territories[t.id];
         const meta = st.owner ? FACTION_META[st.owner] : { color: '#64748b', badge: '?' };
@@ -1368,37 +1388,39 @@
         const isSel = selId === t.id;
         const isAttackable = selTerr && selTerr.owner === G.playerFaction && selNeighbors.includes(t.id) && st.owner !== G.playerFaction;
         const isFlashing = ui.battleFlashNode === t.id;
+        const label = shortCityName(t.name);
+        const boxW = Math.max(44, label.length * 10 + 14);
 
-        // Compact castle icon + name & troop banner
         return `
-          <g class="cursor-pointer" data-map-node="${t.id}">
-            ${isSel ? `<circle cx="${t.x}" cy="${t.y}" r="18" fill="none" stroke="#fef08a" stroke-width="2.2" class="node-pulse" />` : ''}
-            ${isFlashing ? `<circle cx="${t.x}" cy="${t.y}" r="24" fill="none" stroke="#ef4444" stroke-width="3.5" class="battle-flash" />` : ''}
-            ${isAttackable ? `<circle cx="${t.x}" cy="${t.y}" r="16" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="3 2" />` : ''}
+          <g class="cursor-pointer inv-marker" data-map-node="${t.id}" data-x="${t.x}" data-y="${t.y}" transform="translate(${t.x}, ${t.y}) scale(${ms})">
+            ${isSel ? `<circle cx="0" cy="0" r="18" fill="none" stroke="#fef08a" stroke-width="2.4" class="node-pulse" />` : ''}
+            ${isFlashing ? `<circle cx="0" cy="0" r="24" fill="none" stroke="#ef4444" stroke-width="3.5" class="battle-flash" />` : ''}
+            ${isAttackable ? `<circle cx="0" cy="0" r="16" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="3 2" />` : ''}
             <!-- Castle Base -->
-            <rect x="${t.x - (isCap ? 8.5 : 6.5)}" y="${t.y - (isCap ? 8.5 : 6.5)}" width="${isCap ? 17 : 13}" height="${isCap ? 17 : 13}" rx="${isCap ? 4 : 3}"
+            <rect x="${isCap ? -9 : -7}" y="${isCap ? -9 : -7}" width="${isCap ? 18 : 14}" height="${isCap ? 18 : 14}" rx="${isCap ? 4.5 : 3}"
               fill="${meta.color}" stroke="#ffffff" stroke-width="${isCap ? '2' : '1.4'}" />
-            <text x="${t.x}" y="${t.y + 3.5}" text-anchor="middle" fill="#ffffff" font-size="${isCap ? '11' : '9.5'}" font-weight="800">${isCap ? '★' : meta.badge}</text>
-            <!-- City Name + Troops Pill -->
-            <g transform="translate(${t.x}, ${t.y + 16})">
-              <rect x="-32" y="-7" width="64" height="14" rx="3.5" fill="rgba(16,14,12,0.84)" stroke="${meta.color}" stroke-width="0.9" />
-              <text x="0" y="3.2" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700">${t.name}</text>
+            <text x="0" y="3.8" text-anchor="middle" fill="#ffffff" font-size="${isCap ? '11.5' : '9.5'}" font-weight="800">${isCap ? '★' : meta.badge}</text>
+            <!-- City Name Pill -->
+            <g transform="translate(0, 17)">
+              <rect x="${-boxW / 2}" y="-7" width="${boxW}" height="14" rx="3.5" fill="rgba(14,12,10,0.88)" stroke="${meta.color}" stroke-width="1" />
+              <text x="0" y="3.2" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700">${label}</text>
             </g>
-            <g transform="translate(${t.x}, ${t.y - 13})">
-              <rect x="-20" y="-6.5" width="40" height="12" rx="3" fill="${meta.color}" fill-opacity="0.94" stroke="#111" stroke-width="0.6" />
-              <text x="0" y="2.8" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="800">${fmtTroops(st.troops)}</text>
+            <!-- Troops Pill -->
+            <g transform="translate(0, -14)">
+              <rect x="-21" y="-6.5" width="42" height="12.5" rx="3" fill="${meta.color}" fill-opacity="0.96" stroke="#111" stroke-width="0.7" />
+              <text x="0" y="3" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">${fmtTroops(st.troops)}</text>
             </g>
           </g>
         `;
       }).join('');
 
-      // 4. Foreign Powers on real China & Japan Landmasses
+      // 4. Inverse-Scaled Foreign Powers on real China & Japan Landmasses
       const foreignMarkers = G.neighbors.map(n => {
         const r = n.rel[G.playerFaction] ?? 0;
         const relColor = r >= 40 ? '#22c55e' : r <= -30 ? '#ef4444' : '#eab308';
         return `
-          <g class="cursor-pointer" data-foreign-node="${n.id}" transform="translate(${n.x}, ${n.y})">
-            <rect x="-68" y="-26" width="136" height="52" rx="8" fill="rgba(18,16,14,0.88)" stroke="${relColor}" stroke-width="1.8" />
+          <g class="cursor-pointer inv-marker" data-foreign-node="${n.id}" data-x="${n.x}" data-y="${n.y}" transform="translate(${n.x}, ${n.y}) scale(${ms})">
+            <rect x="-72" y="-26" width="144" height="52" rx="8" fill="rgba(16,14,12,0.9)" stroke="${relColor}" stroke-width="1.8" />
             <text x="0" y="-7" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">${n.name}</text>
             <text x="0" y="9" text-anchor="middle" fill="#cbd5e1" font-size="10.5">${n.ruler}</text>
             <text x="0" y="22" text-anchor="middle" fill="${relColor}" font-size="10.5" font-weight="700">우호 ${r >= 0 ? '+' : ''}${r} · 클릭해 외교</text>
@@ -1407,54 +1429,47 @@
       }).join('');
 
       return `
-        <div id="map-viewport" class="map-viewport w-full h-[460px] sm:h-[580px] select-none">
-          <svg id="strategy-svg" viewBox="${GEO.viewBox}" class="w-full h-full block" preserveAspectRatio="xMidYMid slice">
+        <div id="map-viewport" class="map-viewport w-full flex-1 min-h-[460px] lg:min-h-0 select-none">
+          <svg id="strategy-svg" viewBox="${GEO.viewBox}" class="w-full h-full block" preserveAspectRatio="xMidYMid meet">
             <defs>
-              <!-- Clip path 1: Full Korea + China landmass -->
               <clipPath id="clip-korea-china">
                 <path d="${GEO.koreaPath}" />
                 <path d="${GEO.chinaPath}" />
               </clipPath>
-              <!-- Clip path 2: Korea + Liaodong/Manchuria region mask -->
               <clipPath id="clip-manchuria-zone">
                 <path d="${GEO.manchuriaMaskPath}" />
               </clipPath>
-              <!-- Subtle ocean grid pattern -->
               <pattern id="sea-grid" width="80" height="80" patternUnits="userSpaceOnUse">
                 <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#94a3b8" stroke-opacity="0.09" stroke-width="1" />
               </pattern>
             </defs>
 
             <g id="map-camera-layer" transform="translate(${cam.tx.toFixed(1)}, ${cam.ty.toFixed(1)}) scale(${cam.scale.toFixed(3)})">
-              <!-- Ocean Grid -->
-              <rect x="-200" y="-200" width="1600" height="1260" fill="url(#sea-grid)" />
+              <rect x="-400" y="-400" width="2000" height="1660" fill="url(#sea-grid)" />
 
               <!-- Real Geographic Landmasses: Russia/Primorye, China, Japan, Korea -->
-              <path d="${GEO.russiaPath}" fill="var(--land-base)" fill-opacity="0.65" stroke="var(--land-stroke)" stroke-width="1.2" />
-              <!-- China (North/South tinted) -->
-              <path d="${GEO.chinaPath}" fill="#4c3d59" fill-opacity="0.52" stroke="var(--land-stroke)" stroke-width="1.4" />
-              <!-- Japan (Wa tinted) -->
-              <path d="${GEO.japanPath}" fill="#6e532b" fill-opacity="0.58" stroke="var(--land-stroke)" stroke-width="1.4" />
-              <!-- Base Korea Landmass -->
-              <path d="${GEO.koreaPath}" fill="var(--land-base)" stroke="var(--land-stroke)" stroke-width="1.6" />
+              <path d="${GEO.russiaPath}" fill="var(--land-base)" fill-opacity="0.65" stroke="var(--land-stroke)" stroke-width="0.9" />
+              <path d="${GEO.chinaPath}" fill="#4c3d59" fill-opacity="0.52" stroke="var(--land-stroke)" stroke-width="1.0" />
+              <path d="${GEO.japanPath}" fill="#6e532b" fill-opacity="0.58" stroke="var(--land-stroke)" stroke-width="1.0" />
+              <path d="${GEO.koreaPath}" fill="var(--land-base)" stroke="var(--land-stroke)" stroke-width="1.1" />
 
-              <!-- SEAMLESS VORONOI TERRITORY COLORING (Clipped cleanly to real Korea + Liaodong/Manchuria coastline!) -->
+              <!-- SEAMLESS VORONOI TERRITORY COLORING -->
               <g clip-path="url(#clip-korea-china)">
                 <g clip-path="url(#clip-manchuria-zone)">
                   ${voronoiFills}
                 </g>
               </g>
 
-              <!-- Crisp Real Coastline Overlay on top of territory fills -->
-              <path d="${GEO.koreaPath}" fill="none" stroke="rgba(15,12,10,0.72)" stroke-width="1.6" pointer-events="none" />
+              <!-- Crisp Real Coastline Overlay -->
+              <path d="${GEO.koreaPath}" fill="none" stroke="rgba(15,12,10,0.75)" stroke-width="1.1" pointer-events="none" />
 
-              <!-- Real Major Rivers (Yalu, Daedong, Han, Geum, Nakdong, Seomjin, Yellow, Yangtze) -->
-              <path d="${GEO.riverPaths}" fill="none" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" pointer-events="none" />
+              <!-- Real Major Rivers -->
+              <path d="${GEO.riverPaths}" fill="none" stroke="#38bdf8" stroke-opacity="0.58" stroke-width="1.4" stroke-linecap="round" pointer-events="none" />
 
               <!-- Sea Names -->
-              <text x="418" y="455" fill="#94a3b8" fill-opacity="0.65" font-size="18" font-weight="700" letter-spacing="8" pointer-events="none">서 해 (황해)</text>
-              <text x="765" y="420" fill="#94a3b8" fill-opacity="0.65" font-size="18" font-weight="700" letter-spacing="8" pointer-events="none">동 해</text>
-              <text x="580" y="720" fill="#94a3b8" fill-opacity="0.65" font-size="15" font-weight="700" letter-spacing="6" pointer-events="none">남 해 · 대한해협</text>
+              <text x="418" y="455" fill="#94a3b8" fill-opacity="0.55" font-size="16" font-weight="700" letter-spacing="8" pointer-events="none">서 해 (황해)</text>
+              <text x="765" y="420" fill="#94a3b8" fill-opacity="0.55" font-size="16" font-weight="700" letter-spacing="8" pointer-events="none">동 해</text>
+              <text x="580" y="720" fill="#94a3b8" fill-opacity="0.55" font-size="14" font-weight="700" letter-spacing="6" pointer-events="none">남 해 · 대한해협</text>
 
               <!-- Strategic Roads & Sea Lanes -->
               ${edgesSvg}
@@ -1470,11 +1485,12 @@
           <!-- Floating Zoom & Camera Controls -->
           <div class="absolute top-3 right-3 flex flex-col gap-1.5 z-10">
             <div class="flex items-center gap-1 p-1 rounded-lg panel text-xs">
-              <button id="btn-zoom-in" class="w-7 h-7 rounded font-bold hover:bg-white/10 cursor-pointer" title="확대">+</button>
-              <span id="zoom-readout" class="px-1.5 font-mono text-[11px] min-w-[42px] text-center">${Math.round(cam.scale * 100)}%</span>
+              <button id="btn-zoom-in" class="w-7 h-7 rounded font-bold hover:bg-white/10 cursor-pointer" title="확대 (최대 800%)">+</button>
+              <span id="zoom-readout" class="px-1.5 font-mono text-[11px] min-w-[46px] text-center">${Math.round(cam.scale * 100)}%</span>
               <button id="btn-zoom-out" class="w-7 h-7 rounded font-bold hover:bg-white/10 cursor-pointer" title="축소">−</button>
             </div>
             <div class="flex gap-1 text-[11px]">
+              <button id="btn-cam-south" class="px-2 py-1 rounded-md panel font-semibold hover:border-[var(--gold)] cursor-pointer">남부·가야</button>
               <button id="btn-cam-korea" class="px-2 py-1 rounded-md panel font-semibold hover:border-[var(--gold)] cursor-pointer">한반도</button>
               <button id="btn-cam-asia" class="px-2 py-1 rounded-md panel font-semibold hover:border-[var(--gold)] cursor-pointer">동아시아</button>
             </div>
@@ -1482,7 +1498,7 @@
 
           <!-- Hint Badge -->
           <div class="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-md text-[11px] panel opacity-90 pointer-events-none">
-            마우스 휠로 확대/축소 · 드래그로 지도 이동 · 거점 클릭으로 지휘
+            휠 확대(최대 800% · 글자 자동 축소) · 드래그 이동 · 거점 클릭
           </div>
         </div>
       `;
@@ -1498,7 +1514,7 @@
       if (!fMap[ui.selectedStartFaction]) ui.selectedStartFaction = factionIds[0];
 
       return `
-        <div class="space-y-4">
+        <div class="w-full max-w-[1680px] mx-auto px-3 sm:px-6 py-4 space-y-4">
           <header class="panel gold-frame rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1.5">
               <div class="text-xs font-bold tracking-widest uppercase" style="color:var(--gold)">한국 삼국시대 · 가야 지정학 외교 시뮬레이션 v0.2</div>
@@ -1621,11 +1637,11 @@
       const selOwnerMeta = selT.owner ? FACTION_META[selT.owner] : null;
 
       return `
-        <div class="space-y-2.5">
+        <div class="w-full lg:h-screen flex flex-col gap-2 px-2.5 py-2 lg:overflow-hidden">
           <!-- Top Command Header with Ruler Portrait & Visual Stats -->
-          <header class="panel gold-frame rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <header class="shrink-0 panel gold-frame rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
-              ${portraitTag(ruler, 'w-12 h-12', meta.color)}
+              ${portraitTag(ruler, 'w-11 h-11', meta.color)}
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="px-2 py-0.5 rounded text-xs font-black text-white" style="background:${meta.color}">${pf.name}</span>
@@ -1634,7 +1650,7 @@
                     ${G.year}년 ${G.month}월 ${sInfo.icon} ${sInfo.name} · <span style="color:var(--gold)">제${G.turn}턴</span>
                   </span>
                 </div>
-                <div class="text-xs mt-1 flex items-center gap-2.5" style="color:var(--muted)">
+                <div class="text-xs mt-0.5 flex items-center gap-2.5" style="color:var(--muted)">
                   <span>거점 <strong style="color:var(--fg)">${myTerrs.length}/${TERRITORIES.length}</strong></span>
                   <span class="inline-flex items-center gap-1">행동력
                     ${[1, 2, 3].map(i => `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${i <= G.ap ? 'var(--gold)' : 'var(--border)'}"></span>`).join('')}
@@ -1683,7 +1699,7 @@
           </header>
 
           <!-- Breaking Dispatch Ticker -->
-          <div class="panel rounded-lg px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+          <div class="shrink-0 panel rounded-lg px-3.5 py-1.5 flex items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2 min-w-0">
               <span class="shrink-0 px-2 py-0.5 rounded font-black text-white" style="background:var(--primary)">파발마</span>
               <span class="truncate font-semibold">${G.latestTicker || '사방의 정세를 살피는 중입니다.'}</span>
@@ -1691,12 +1707,12 @@
             <button data-tab-jump="dispatch" class="shrink-0 font-bold hover:underline cursor-pointer" style="color:var(--gold)">전체 보기</button>
           </div>
 
-          <!-- Main 2-Column Workspace -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-            <!-- Left: Real East Asia SVG Strategic Map -->
-            <section class="lg:col-span-7 panel rounded-xl overflow-hidden flex flex-col">
-              <div class="px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style="border-color:var(--border);background:var(--surface-2)">
-                <div class="font-extrabold">동아시아 · 한반도 전략 지도 <span class="font-normal" style="color:var(--muted)">(삼국지풍 영토 색칠 · 확대/축소 지원)</span></div>
+          <!-- Full-Viewport 2-Column Workspace -->
+          <div class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5">
+            <!-- Left: Giant Edge-to-Edge East Asia Strategic Map -->
+            <section class="flex-1 min-w-0 min-h-0 panel rounded-xl overflow-hidden flex flex-col">
+              <div class="shrink-0 px-3.5 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style="border-color:var(--border);background:var(--surface-2)">
+                <div class="font-extrabold">동아시아 · 한반도 전략 지도 <span class="font-normal" style="color:var(--muted)">(삼국지풍 영토 색칠 · 800% 확대 지원)</span></div>
                 <div class="flex flex-wrap items-center gap-2.5">
                   ${Object.values(G.factions).filter(f => f.alive).map(f => `
                     <span class="inline-flex items-center gap-1 font-semibold">
@@ -1710,7 +1726,7 @@
               ${renderSvgMap()}
 
               <!-- Selected Territory Command Strip -->
-              <div class="px-4 py-3 border-t flex flex-wrap items-center justify-between gap-3 text-xs" style="border-color:var(--border);background:var(--surface-2)">
+              <div class="shrink-0 px-4 py-2.5 border-t flex flex-wrap items-center justify-between gap-3 text-xs" style="border-color:var(--border);background:var(--surface-2)">
                 <div class="space-y-0.5">
                   <div class="flex items-center gap-2 flex-wrap">
                     <strong class="text-sm">${selT.name}</strong>
@@ -1734,9 +1750,9 @@
               </div>
             </section>
 
-            <!-- Right: 5-Tab Visual Command Console -->
-            <section class="lg:col-span-5 panel rounded-xl overflow-hidden flex flex-col">
-              <nav class="flex overflow-x-auto whitespace-nowrap border-b p-1.5 gap-1" style="border-color:var(--border);background:var(--surface-2)">
+            <!-- Right: Full-Height 5-Tab Command Console -->
+            <section class="w-full lg:w-[440px] xl:w-[480px] shrink-0 min-h-0 panel rounded-xl overflow-hidden flex flex-col">
+              <nav class="shrink-0 flex overflow-x-auto whitespace-nowrap border-b p-1.5 gap-1" style="border-color:var(--border);background:var(--surface-2)">
                 ${[
                   { id: 'dispatch', label: '📜 파발마' },
                   { id: 'domestic', label: '🏛 내정' },
@@ -1748,7 +1764,7 @@
                 `).join('')}
               </nav>
 
-              <div class="p-3.5 max-h-[650px] overflow-y-auto thin-scroll space-y-3">
+              <div class="flex-1 min-h-0 p-3.5 overflow-y-auto thin-scroll space-y-3">
                 ${ui.activeTab === 'dispatch' ? renderDispatchTab() : ''}
                 ${ui.activeTab === 'domestic' ? renderDomesticTab() : ''}
                 ${ui.activeTab === 'diplomacy' ? renderDiplomacyTab() : ''}
@@ -2119,11 +2135,15 @@
 
     function bindMapPanZoom() {
       const vp = document.getElementById('map-viewport');
-      if (!vp) return;
+      const svg = document.getElementById('strategy-svg');
+      if (!vp || !svg) return;
 
       vp.addEventListener('wheel', (e) => {
         e.preventDefault();
-        zoomCamera(e.deltaY < 0 ? 1.15 : 0.87);
+        const rect = svg.getBoundingClientRect();
+        const svgX = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 1200;
+        const svgY = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 860;
+        zoomCamera(e.deltaY < 0 ? 1.22 : 0.82, svgX, svgY);
       }, { passive: false });
 
       vp.addEventListener('pointerdown', (e) => {
@@ -2140,8 +2160,7 @@
         const dx = e.clientX - cam.startX;
         const dy = e.clientY - cam.startY;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) cam.moved = true;
-        // Scale screen pixels to SVG coordinate units
-        const rect = vp.getBoundingClientRect();
+        const rect = svg.getBoundingClientRect();
         const factor = 1200 / Math.max(rect.width, 1);
         cam.tx += dx * factor;
         cam.ty += dy * factor;
@@ -2159,12 +2178,15 @@
 
       const zIn = document.getElementById('btn-zoom-in');
       const zOut = document.getElementById('btn-zoom-out');
+      const cSouth = document.getElementById('btn-cam-south');
       const cKor = document.getElementById('btn-cam-korea');
       const cAsia = document.getElementById('btn-cam-asia');
-      if (zIn) zIn.onclick = () => zoomCamera(1.25);
-      if (zOut) zOut.onclick = () => zoomCamera(0.8);
-      if (cKor) cKor.onclick = () => { focusCameraKorea(); const l = document.getElementById('zoom-readout'); if (l) l.textContent = `${Math.round(cam.scale * 100)}%`; };
-      if (cAsia) cAsia.onclick = () => { focusCameraEastAsia(); const l = document.getElementById('zoom-readout'); if (l) l.textContent = `${Math.round(cam.scale * 100)}%`; };
+      const syncReadout = () => { const l = document.getElementById('zoom-readout'); if (l) l.textContent = `${Math.round(cam.scale * 100)}%`; };
+      if (zIn) zIn.onclick = () => zoomCamera(1.3);
+      if (zOut) zOut.onclick = () => zoomCamera(0.77);
+      if (cSouth) cSouth.onclick = () => { focusCameraSouth(); syncReadout(); };
+      if (cKor) cKor.onclick = () => { focusCameraKorea(); syncReadout(); };
+      if (cAsia) cAsia.onclick = () => { focusCameraEastAsia(); syncReadout(); };
     }
 
     function bindEvents() {
